@@ -47,7 +47,7 @@ Tests:
 
 ```bash
 pytest -q                     # API: validation, streaming, provider fallback, rate limits
-node --test tests/js/         # chunking, chapter detection, BM25, hybrid search, spoiler filter
+node --test tests/js/*.test.mjs         # chunking, chapter detection, BM25, hybrid search, spoiler filter
 ```
 
 ## Deploy (all free)
