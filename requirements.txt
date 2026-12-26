@@ -1,9 +1,4 @@
-PyPDF2
-python-dotenv
-langchain
-openai
-transformers
-flask
-flask-cors
-gunicorn
-supabase
+flask==3.1.*
+gunicorn==23.*
+requests==2.32.*
+python-dotenv==1.*

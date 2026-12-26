@@ -1,176 +1,173 @@
-from parse import engineer_prompt, promptLLM, parse_file, retrieve_relevent_chunks
-from openai import OpenAI
-from supabase import create_client
-from flask import Flask, render_template, request, jsonify
-from flask_cors import CORS
-from dotenv import load_dotenv
+"""Storytell web server.
+
+The browser does the heavy lifting: it parses the book, embeds passages
+on-device and searches them. This server only serves the site and relays a
+question plus the few retrieved passages to a free LLM tier, streaming the
+answer back. It keeps no state about books or conversations.
+"""
+
+from __future__ import annotations
+
+import json
 import os
-import uuid
-import time
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, redirect, request, send_from_directory, stream_with_context
+
+from storytell.prompting import BadRequest, build_messages, parse_chat_request
+from storytell.providers import PROVIDER_DEFAULTS, ProviderError, build_provider, providers_from_env, stream_chat
+from storytell.ratelimit import RateLimiter
 
 load_dotenv()
 
+ROOT = Path(__file__).resolve().parent
+PUBLIC = ROOT / "public"
 
-app = Flask(__name__)
-app.secret_key = "storytell-secret-key-2024"  # Change this in production
-CORS(app)
+app = Flask(__name__, static_folder=str(PUBLIC), static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = 256 * 1024  # questions + passages only; books never reach the server
 
-# for debugging deployment
-app.config["DEBUG"] = True
-app.config["PROPAGATE_EXCEPTIONS"] = True
-
-
-# OpenAI embedding model client initialization
-client = OpenAI(api_key=os.environ.get("OPENAI"))
-
-
-# SETUP
-# Load OpenAI API key
+limiter = RateLimiter(
+    per_minute=int(os.environ.get("RATE_PER_MINUTE", "12")),
+    per_day=int(os.environ.get("RATE_PER_DAY", "150")),
+)
+PROVIDERS = providers_from_env()
+MOCK = os.environ.get("STORYTELL_MOCK") == "1"
 
 
-supabase = create_client(os.environ.get("SUPABASE_URL"),
-                         os.environ.get("SUPABASE_KEY"))
-
-# Store PDF data in memory with timestamps for cleanup
-pdf_sessions = {}
-
-# Session cleanup function
+def client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() or request.remote_addr or "unknown"
 
 
-def cleanup_expired_sessions():
-    """Remove sessions older than 24 hours"""
-    current_time = time.time()
-    expired_sessions = []
-
-    for session_id, session_data in pdf_sessions.items():
-        if current_time - session_data.get("created_at", 0) > 86400:  # 24 hours
-            expired_sessions.append(session_id)
-
-    for session_id in expired_sessions:
-        del pdf_sessions[session_id]
-        print(f"Cleaned up expired session: {session_id}")
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    # Cross-origin isolation lets the in-browser embedding model use multithreaded WASM.
+    resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    resp.headers.setdefault("Cross-Origin-Embedder-Policy", "credentialless")
+    return resp
 
 
-# --------------------routes---------------------#
+# ---------- pages ----------
 
-
-@app.route("/")
+@app.get("/")
 def landing():
-    return render_template("landing.html")
+    return send_from_directory(PUBLIC, "index.html")
 
 
-@app.route("/chatbot")
-def chatbot():
-    return render_template("chatbot.html")
+@app.get("/app")
+def reader():
+    return send_from_directory(PUBLIC, "app.html")
 
 
-@app.route("/api/upload-pdf", methods=["POST"])
-def upload_pdf():
-    if "file" not in request.files:
-        return jsonify({"error": "No book file provided"}), 400
-
-    file = request.files["file"]
-    if file.filename == "":
-        return jsonify({"error": "No book selected"}), 400
-
-    if not file.filename.lower().endswith(".pdf"):
-        return jsonify({"error": "File must be a PDF book"}), 400
-
-    try:
-        # Clean up expired sessions
-        cleanup_expired_sessions()
-
-        # Generate session ID
-        session_id = str(uuid.uuid4())
-
-        # embed the pdf in supabase
-        parse_file(file, session_id=session_id)
-
-        # Store in memory with timestamp
-        pdf_sessions[session_id] = {
-            "filename": file.filename,
-            "created_at": time.time(),
-            "last_accessed": time.time(),
-        }
-
-        return jsonify(
-            {
-                "session_id": session_id,
-                "filename": file.filename,
-                "message": f"Book uploaded successfully! Found x number of text sections for analysis.",
-            }
-        )
-
-    except Exception as e:
-        return jsonify({"error": f"Error processing book: {str(e)}"}), 500
+@app.get("/chatbot")
+def old_reader_link():
+    return redirect("/app", code=301)
 
 
-@app.route("/api/chat", methods=["POST"])
-def chat():
-    data = request.get_json()
-    session_id = data.get("session_id")
-    query = data.get("message")
+# ---------- api ----------
 
-    if not session_id or not query:
-        return jsonify({"error": "Missing session_id or message"}), 400
-
-    if session_id not in pdf_sessions:
-        return jsonify(
-            {"error": "Invalid session ID. Please upload your book again."}
-        ), 400
-
-    try:
-        # Update last accessed time
-        pdf_sessions[session_id]["last_accessed"] = time.time()
-
-        # Embed the user's question and get similar chunks
-        relevent_chunks = retrieve_relevent_chunks(
-            top_k=5, query=query, session_id=session_id)
-
-        if not relevent_chunks:
-            return jsonify({"error": """No content found for this session.
-                 You may have left the tab open for too long.
-                 Your session has been terminated or expired"""})
-        # Get AI response
-        response = promptLLM(relevent_chunks, query)
-
-        return jsonify(
-            {"response": response,
-                "relevant_chunks_count": len(relevent_chunks)}
-        )
-
-    except Exception as e:
-        return jsonify({"error": f"Error generating response: {str(e)}"}), 500
-
-
-@app.route("/api/clear-session", methods=["POST"])
-def clear_session():
-    data = request.get_json()
-    session_id = data.get("session_id")
-
-    if session_id in pdf_sessions:
-        del pdf_sessions[session_id]
-        print(f"Session cleared by user: {session_id}")
-
-    return jsonify({"message": "Book session cleared successfully"})
-
-
-@app.route("/api/privacy-info")
-def privacy_info():
-    """Return information about data privacy"""
+@app.get("/api/health")
+def health():
     return jsonify(
-        {
-            "privacy_policy": {
-                "data_storage": "Books are processed in memory only and never saved to disk",
-                "session_duration": "Sessions are automatically cleaned up after 24 hours of inactivity",
-                "data_usage": "Book content is only used to answer your questions and is not shared with third parties",
-                "embeddings": "Text embeddings are stored temporarily in memory and deleted when the session ends",
-                "openai_usage": "Your questions and relevant book passages are sent to OpenAI for processing, but your full book is never uploaded",
-            }
-        }
+        ok=True,
+        llm=bool(PROVIDERS) or MOCK,
+        providers=[p.name for p in PROVIDERS] + (["mock"] if MOCK else []),
+        byok=sorted(PROVIDER_DEFAULTS),
     )
 
 
+def sse(obj) -> str:
+    return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
+
+
+def mock_stream(req):
+    pages = ", ".join(str(p["page"]) for p in req["passages"]) or "none"
+    text = (
+        f"(Mock mode) You asked: “{req['question']}”. I received {len(req['passages'])} "
+        f"excerpts from pages {pages}, all within the first {req['page'] or '?'} pages [1]."
+    )
+    for word in text.split(" "):
+        yield {"text": word + " "}
+    yield {"done": True, "provider": "mock", "model": "echo"}
+
+
+@app.post("/api/chat")
+def chat():
+    try:
+        req = parse_chat_request(request.get_json(silent=True))
+    except BadRequest as err:
+        return jsonify(error=str(err), code="bad_request"), 400
+
+    # A visitor's own key (kept in their browser) bypasses the shared quota.
+    user_key = request.headers.get("X-Provider-Key", "").strip()
+    user_provider = request.headers.get("X-Provider", "").strip().lower()
+    if user_key:
+        if user_provider not in PROVIDER_DEFAULTS:
+            return jsonify(error="Unknown provider for your key.", code="bad_request"), 400
+        providers = [build_provider(user_provider, user_key)]
+    else:
+        allowed, retry = limiter.check(client_ip())
+        if not allowed:
+            return jsonify(
+                error=f"You're asking quickly! Try again in {retry}s, or add your own free API key in Settings.",
+                code="rate_limited",
+            ), 429
+        providers = PROVIDERS
+
+    messages = build_messages(req)
+
+    if MOCK and not user_key:
+        source = mock_stream(req)
+    else:
+        source = stream_chat(providers, messages)
+        # Fail fast with a proper status code if no provider can start answering.
+        try:
+            first = next(source)
+        except ProviderError as err:
+            return jsonify(error=friendly_error(err, bool(user_key)), code=err.code), err.status
+        except StopIteration:
+            return jsonify(error="The model returned nothing.", code="upstream"), 502
+        source = _prepend(first, source)
+
+    def generate():
+        try:
+            for event in source:
+                yield sse(event)
+        except ProviderError as err:
+            yield sse({"error": friendly_error(err, bool(user_key)), "code": err.code})
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+def _prepend(first, rest):
+    yield first
+    yield from rest
+
+
+def friendly_error(err: ProviderError, own_key: bool) -> str:
+    app.logger.warning("provider error: %s", err)
+    if err.code == "quota":
+        return (
+            "Your API key has hit its rate limit. Wait a minute and try again."
+            if own_key
+            else "Storytell's shared free AI quota is used up for now. Add your own free Groq or Gemini key in Settings to keep chatting."
+        )
+    if err.code == "auth":
+        return "That API key was rejected. Check it in Settings." if own_key else "The server's AI key is invalid."
+    if err.code == "config":
+        return "No AI provider is configured on this server yet. Add your own free key in Settings."
+    return "The AI service had a problem answering. Please try again."
+
+
 if __name__ == "__main__":
-    print("📚 Starting server on http://localhost:5000")
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    port = int(os.environ.get("PORT", "5000"))
+    print(f"Storytell on http://localhost:{port}")
+    app.run(host="0.0.0.0", port=port, debug=os.environ.get("FLASK_DEBUG") == "1", threaded=True)

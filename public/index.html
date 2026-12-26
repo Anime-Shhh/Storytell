@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Storytell — talk about the book, not the ending</title>
+    <meta name="description" content="Upload a book and chat about what you've read so far. Storytell only uses the pages you've reached, so it can't spoil what comes next." />
+    <meta property="og:title" content="Storytell — spoiler-safe book chat" />
+    <meta property="og:description" content="Chat about the pages you've read, never the ones you haven't." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/landing.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 5.5C4.5 4 8 4 12 6c4-2 7.5-2 10-.5V19c-2.5-1.5-6-1.5-10 .5-4-2-7.5-2-10-.5z" /><path d="M12 6v13.5" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></symbol>
+      <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></symbol>
+      <symbol id="i-quote" viewBox="0 0 24 24"><path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6" /></symbol>
+      <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" /></symbol>
+    </svg>
+
+    <header class="nav">
+      <a class="brand" href="/"><span class="brand-mark"><svg class="icon"><use href="#i-book" /></svg></span>Storytell</a>
+      <nav class="nav-links">
+        <a href="#how" class="hide-sm">How it works</a>
+        <a href="https://github.com/Anime-Shhh/Storytell" target="_blank" rel="noopener" class="hide-sm">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="/app">Open the reader</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Spoiler-safe reading companion</p>
+          <h1>Talk about the book.<br /><em>Not the ending.</em></h1>
+          <p class="lede">
+            Drop in a book, tell Storytell how far you've read, and ask anything: who's who, what just happened, what a scene meant.
+            Answers come only from pages you've already turned, with the page numbers to prove it.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="/app">Open a book <svg class="icon"><use href="#i-arrow" /></svg></a>
+            <a class="btn" href="/app?sample=alice">Try it with <i>Alice in Wonderland</i></a>
+          </div>
+          <p class="fine">Free. No account. Your book never leaves your browser.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <canvas id="book-canvas"></canvas>
+          <div class="hero-chat">
+            <div class="bubble me">Is the Cheshire Cat on Alice's side?</div>
+            <div class="bubble ai">So far it's more amused than helpful. It points her to the Hatter and the March Hare and warns that "we're all mad here" <span class="cite">Ch. VI</span></div>
+            <div class="shield-pill"><svg class="icon"><use href="#i-shield" /></svg> Reading up to Chapter VI</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="how">
+        <div class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2>Built so it <em>can't</em> spoil anything</h2>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-n">1</span>
+            <h3>Your book stays with you</h3>
+            <p>The PDF or text file is read in your browser with pdf.js and split into short, overlapping passages tagged with their page numbers. The file itself is never uploaded.</p>
+          </li>
+          <li>
+            <span class="step-n">2</span>
+            <h3>Indexed on your device</h3>
+            <p>A small embedding model runs in your browser with WebAssembly. It turns each passage into a vector, and the index is saved locally so reopening the book is instant.</p>
+          </li>
+          <li>
+            <span class="step-n">3</span>
+            <h3>The spoiler shield</h3>
+            <p>Before anything is searched, every passage past your current page is removed. Keyword (BM25) and semantic search then run over what's left, and their rankings are fused.</p>
+          </li>
+          <li>
+            <span class="step-n">4</span>
+            <h3>Answers with receipts</h3>
+            <p>Only your question and the handful of passages found are sent to a language model. It's told to answer from those alone and cite them, and each citation opens the exact page.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="features">
+        <article>
+          <svg class="icon"><use href="#i-shield" /></svg>
+          <h3>Chapter-aware</h3>
+          <p>Chapters are detected automatically. Set your place by chapter or by page, and move it forward as you read.</p>
+        </article>
+        <article>
+          <svg class="icon"><use href="#i-quote" /></svg>
+          <h3>Grounded, not guessed</h3>
+          <p>The model is told not to use what it already knows about the book, because that's exactly where spoilers come from.</p>
+        </article>
+        <article>
+          <svg class="icon"><use href="#i-chip" /></svg>
+          <h3>Private by design</h3>
+          <p>No accounts, no database, no stored chats. Your bookshelf lives in your browser's storage and nowhere else.</p>
+        </article>
+      </section>
+
+      <section class="cta">
+        <h2>Pick up where you left off.</h2>
+        <a class="btn btn-primary" href="/app">Open the reader <svg class="icon"><use href="#i-arrow" /></svg></a>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Storytell · built by <a href="https://github.com/Anime-Shhh" target="_blank" rel="noopener">Animesh Jadhav</a></span>
+      <a href="https://github.com/Anime-Shhh/Storytell" target="_blank" rel="noopener" class="foot-gh"><svg class="icon"><use href="#i-gh" /></svg> Source</a>
+    </footer>
+
+    <script type="module" src="/js/hero3d.js"></script>
+    <script>
+      // Wake the API early (free hosts sleep when idle).
+      fetch('/api/health').catch(() => {});
+    </script>
+  </body>
+</html>

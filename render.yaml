@@ -1,0 +1,16 @@
+# Render blueprint (free plan). Set GROQ_API_KEY and/or GEMINI_API_KEY in the dashboard.
+services:
+  - type: web
+    name: storytell
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

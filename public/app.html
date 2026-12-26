@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Storytell — reader</title>
+    <meta name="description" content="Chat about the pages you've read, never the ones you haven't." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/app.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 5.5C4.5 4 8 4 12 6c4-2 7.5-2 10-.5V19c-2.5-1.5-6-1.5-10 .5-4-2-7.5-2-10-.5z" /><path d="M12 6v13.5" /></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" /></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M12 5l7 7-7 7" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" /><path d="M9 12l2 2 4-4" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+      <symbol id="i-shelf" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l4 15M3 20h18" /></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></symbol>
+    </svg>
+
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark"><svg class="icon"><use href="#i-book" /></svg></span><span class="brand-word">Storytell</span></a>
+      <div class="topbar-title" id="topbar-title"></div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" id="btn-shelf" hidden><svg class="icon"><use href="#i-shelf" /></svg><span class="hide-sm">Shelf</span></button>
+        <button class="btn btn-ghost btn-sm" id="btn-settings" aria-label="Settings"><svg class="icon"><use href="#i-gear" /></svg><span class="hide-sm">Settings</span></button>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" hidden></div>
+
+    <!-- HOME -->
+    <main class="view view-home" id="view-home">
+      <section class="open">
+        <h1>What are you reading?</h1>
+        <p class="muted">Open a PDF or .txt file. It stays on this device: Storytell reads and indexes it right here in your browser.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain" hidden />
+          <svg class="icon"><use href="#i-upload" /></svg>
+          <span class="drop-main">Drop a book here, or <u>browse</u></span>
+          <span class="drop-sub">PDF with selectable text, or plain text</span>
+        </label>
+        <button class="btn" id="btn-sample">No book handy? Try <i>Alice's Adventures in Wonderland</i></button>
+      </section>
+      <section class="shelf" id="shelf" hidden>
+        <h2>Your shelf</h2>
+        <ul class="shelf-list" id="shelf-list"></ul>
+      </section>
+    </main>
+
+    <!-- INDEXING -->
+    <main class="view view-indexing" id="view-indexing" hidden>
+      <div class="index-card">
+        <div class="index-book"><svg class="icon"><use href="#i-book" /></svg></div>
+        <h2 id="index-title">Preparing your book…</h2>
+        <ol class="stages">
+          <li id="st-read"><span class="dot"></span><div><b>Reading pages</b><small id="st-read-d">waiting</small></div></li>
+          <li id="st-model"><span class="dot"></span><div><b>Loading the on-device model</b><small id="st-model-d">one-time ~34 MB download, cached after</small></div></li>
+          <li id="st-embed"><span class="dot"></span><div><b>Indexing passages</b><small id="st-embed-d">waiting</small></div></li>
+        </ol>
+        <div class="bar"><span id="index-bar"></span></div>
+        <p class="muted small" id="index-note">Everything happens in this tab. Nothing is uploaded.</p>
+      </div>
+    </main>
+
+    <!-- READER -->
+    <main class="view view-reader" id="view-reader" hidden>
+      <aside class="side" id="side">
+        <div class="side-book">
+          <div class="cover" id="cover"></div>
+          <div>
+            <h2 id="book-title"></h2>
+            <p class="muted small" id="book-meta"></p>
+          </div>
+        </div>
+
+        <section class="shield">
+          <div class="shield-head">
+            <svg class="icon"><use href="#i-shield" /></svg>
+            <span>Spoiler shield</span>
+          </div>
+          <p class="shield-where" id="shield-where">Set where you are</p>
+          <input type="range" id="progress" min="1" max="1" value="1" aria-label="Page you've read up to" />
+          <div class="shield-scale"><span>p. 1</span><span id="scale-max"></span></div>
+          <div class="shield-page">
+            <label for="progress-num">I've read up to page</label>
+            <input type="number" id="progress-num" min="1" inputmode="numeric" />
+          </div>
+        </section>
+
+        <section class="chapters" id="chapters-wrap" hidden>
+          <h3>Chapters</h3>
+          <ol id="chapters"></ol>
+        </section>
+
+        <div class="side-foot">
+          <button class="btn btn-ghost btn-sm" id="btn-clear"><svg class="icon"><use href="#i-refresh" /></svg>Clear conversation</button>
+        </div>
+      </aside>
+
+      <section class="chat">
+        <button class="btn btn-sm side-toggle" id="side-toggle"><svg class="icon"><use href="#i-shield" /></svg><span id="side-toggle-label">Spoiler shield</span></button>
+        <div class="messages" id="messages" aria-live="polite"></div>
+        <form class="composer" id="composer">
+          <div class="suggestions" id="suggestions"></div>
+          <div class="composer-box">
+            <textarea id="input" rows="1" placeholder="Ask about what you've read…" maxlength="1000"></textarea>
+            <button class="send" id="send" type="submit" aria-label="Send"><svg class="icon"><use href="#i-send" /></svg></button>
+          </div>
+          <p class="composer-note" id="composer-note">Answers use only pages 1–?</p>
+        </form>
+      </section>
+    </main>
+
+    <!-- passage viewer -->
+    <div class="passage" id="passage" hidden role="dialog" aria-label="Source passage">
+      <div class="passage-head"><b id="passage-title"></b><button class="btn btn-ghost btn-sm" id="passage-close" aria-label="Close"><svg class="icon"><use href="#i-x" /></svg></button></div>
+      <blockquote id="passage-text"></blockquote>
+    </div>
+
+    <!-- settings -->
+    <dialog class="settings" id="settings">
+      <form method="dialog" id="settings-form">
+        <div class="settings-head">
+          <h2>Settings</h2>
+          <button class="btn btn-ghost btn-sm" value="cancel" aria-label="Close"><svg class="icon"><use href="#i-x" /></svg></button>
+        </div>
+        <h3>Your own AI key <span class="tag">optional</span></h3>
+        <p class="muted small">
+          Storytell runs on shared free AI quotas that can run out. You can paste a free key of your own. It's kept only in this browser and sent with your questions, never stored on the server.
+          Get one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a> or <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+        </p>
+        <div class="field-row">
+          <select id="key-provider" aria-label="Provider">
+            <option value="groq">Groq</option>
+            <option value="gemini">Gemini</option>
+          </select>
+          <input type="password" id="key-value" placeholder="Paste API key" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="key-clear">Remove key</button>
+          <button class="btn btn-primary btn-sm" value="save" id="key-save">Save</button>
+        </div>
+        <hr />
+        <h3>Storage</h3>
+        <p class="muted small" id="storage-info">Books you open are indexed and saved in this browser so you can come back to them.</p>
+        <button class="btn btn-sm" type="button" id="wipe">Delete all saved books</button>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>
